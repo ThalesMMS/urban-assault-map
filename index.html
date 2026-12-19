@@ -2,6 +2,8 @@
 <html lang="pt-BR">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Urban Assault • de_urban2005</title>
 <style>
 *{box-sizing:border-box}body{margin:0;overflow:hidden;background:#192429;color:#fff;font:14px 'Segoe UI',sans-serif;user-select:none}
@@ -46,14 +48,17 @@ body.touch{
 .touch svg.icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .touch nav,.touch #radar{top:calc(var(--top) + 54px);right:var(--right)}
 .touch nav.open{
- display:grid;grid-template-columns:repeat(3,1fr);gap:6px;z-index:3;
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;z-index:3;
  width:min(346px,100vw - var(--left) - var(--right));padding:10px;
  max-height:calc(100% - var(--top) - var(--bottom) - 54px);overflow-y:auto;touch-action:pan-y;
  background:var(--ink);box-shadow:0 10px 28px #0004;border:1px solid #ffffff35;border-radius:15px
 }
 .touch nav button,.touch #spots button{display:flex;padding:6px;border-radius:8px;background:#ffffff0d;font-size:13px}
 .touch nav.open ~ :is(#radar,#pads,#airHint){visibility:hidden}
-.touch nav #mode.active{grid-column:span 2}
+.touch nav #mode.active{grid-column:1/-1;order:-1}
+.touch #fullscreen{gap:6px}
+.touch #fullscreen svg{width:16px;height:16px;flex:none}
+.touch #screenHelp{grid-column:1/-1;margin:4px 2px;color:#ffda9e;font-size:13px;line-height:1.4}
 .touch #spots{display:grid;grid-column:1/-1;grid-template-columns:1fr 1fr;border-top:1px solid #ffffff26;margin-top:4px;padding-top:10px}
 .touch #radar{width:clamp(82px,min(35vw,32vh),162px)}
 .touch #aim{width:18px;height:18px}
@@ -87,11 +92,20 @@ body.touch{
 @media(max-height:350px){
  body.touch{--bottom:max(12px,env(safe-area-inset-bottom));--top:max(6px,env(safe-area-inset-top));--pad:90px}
 }
+@media(max-height:400px) and (min-width:480px){
+ .touch nav.open{width:min(400px,100vw - var(--left) - var(--right))}
+ .touch #spots{grid-template-columns:repeat(3,1fr)}
+}
 </style>
 <canvas id="view"></canvas><div class="glass"></div>
 <header><div class="logo"><svg width="32" height="32" viewBox="0 0 32 32" fill="currentColor"><path d="M3 22V10h6V6h4v16zm13 0V3h5v19zm8 0V9h5v13zM5 25h22l-11 5z"/></svg></div><div id="brand"><small>AMERICA’S ARMY &nbsp; / &nbsp; 2005</small><h1>Urban Assault</h1></div></header>
 <button class="touchOnly" id="menuToggle" aria-expanded="false" aria-controls="tools"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Menu</button>
-<nav id="tools" aria-label="Mapa"><button id="mini">Radar <kbd>R</kbd></button><button id="mode">Vista aérea <kbd>M</kbd></button><button class="touchOnly" id="flight">Voar</button></nav>
+<nav id="tools" aria-label="Mapa">
+ <button id="mini">Radar <kbd>R</kbd></button><button id="mode">Vista aérea <kbd>M</kbd></button>
+ <button class="touchOnly" id="flight">Voar</button>
+ <button class="touchOnly" id="fullscreen"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m12-6v6h-6"/></svg><span>Tela cheia</span></button>
+ <p id="screenHelp" role="status" hidden></p>
+</nav>
 <canvas id="radar" width="380" height="414" hidden></canvas>
 <svg id="aim" width="22" height="22" viewBox="0 0 22 22"><path stroke="#fff" stroke-width="2" d="M1 11h6m8 0h6M11 1v6m0 8v6"/></svg>
 <footer><div id="panel"><div id="place"></div><div id="tips"></div></div><div id="spots"></div></footer>
@@ -199,6 +213,7 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const keycap=k=>'<kbd>'+k+'</kbd>';
 function menu(open){
  if(open)releaseControls();
+ $('screenHelp').hidden=true;
  $('tools').classList.toggle('open',open);
  $('menuToggle').setAttribute('aria-expanded',String(open));
  $('menuToggle').classList.toggle('active',open);
@@ -251,6 +266,38 @@ function lock(){
 }
 function fallback(){$('tips').innerHTML='Arraste para olhar &nbsp;·&nbsp; WASD para andar'}
 $('menuToggle').onclick=()=>menu(!$('tools').classList.contains('open'));
+const fullButton=$('fullscreen');
+const inFullscreen=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+function screenChanged(){
+ const active=inFullscreen();
+ fullButton.classList.toggle('active',active);
+ fullButton.querySelector('span').textContent=active?'Sair da tela cheia':'Tela cheia';
+ fullButton.querySelector('path').setAttribute('d',active?
+  'M3 9h6V3m12 6h-6V3M3 15h6v6m12-6h-6v6':'M9 3H3v6M15 3h6v6M3 15v6h6m12-6v6h-6');
+ menu(false);
+ requestAnimationFrame(resize);
+}
+function screenError(){
+ const help=$('screenHelp');
+ if(inFullscreen())help.textContent='Use o comando de voltar do aparelho para sair da tela cheia.';
+ else if(navigator.standalone)help.textContent='O mapa já está aberto como app. Este aparelho não permite ocultar as barras restantes.';
+ else if('standalone' in navigator||/iPhone|iPad|iPod/.test(navigator.userAgent))
+  help.textContent='Tela cheia indisponível. No Safari, toque em Compartilhar → Adicionar à Tela de Início. Ative “Abrir como App da Web”, se aparecer, e abra pelo ícone.';
+ else help.textContent='Tela cheia indisponível aqui. Tente abrir o link diretamente no navegador do celular.';
+ help.hidden=false;
+}
+fullButton.onclick=async()=>{
+ // Keep the HUD and both touch pads in the fullscreen element.
+ const root=document.documentElement;
+ try{
+  if(inFullscreen())await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+  else if(root.requestFullscreen&&document.fullscreenEnabled!==false)await root.requestFullscreen({navigationUI:'hide'});
+  else if(root.webkitRequestFullscreen&&document.webkitFullscreenEnabled!==false)await root.webkitRequestFullscreen();
+  else screenError();
+ }catch{screenError()}
+};
+for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(event,screenChanged);
+for(const event of ['fullscreenerror','webkitfullscreenerror'])document.addEventListener(event,screenError);
 document.addEventListener('pointerdown',e=>{
  if($('tools').classList.contains('open')&&!e.target.closest('#tools,#menuToggle'))menu(false);
  if(e.pointerType==='touch'&&!touch){
